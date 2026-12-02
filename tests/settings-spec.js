@@ -88,6 +88,32 @@ describe('Settings', function() {
         });
     });
 
+    it('should pass the Item Link and QR Code Form settings through when updating settings', function() {
+        var sheetId = 'test-sheet-id';
+        var settings = {
+            itemLinkMode: 'Redirect to URL',
+            itemLinkFields: ['Name'],
+            itemLinkRedirectUrl: 'https://example.com/item',
+            itemLinkPinProtected: true,
+            qrFormPinProtected: false
+        };
+        mockFetch.and.returnValue(Promise.resolve({
+            ok: true,
+            status: 200,
+            headers: { get: function() { return null; } },
+            text: function() { return Promise.resolve('OK'); }
+        }));
+        return client.settings.update(sheetId, settings).then(function() {
+            expect(mockFetch).toHaveBeenCalledWith(
+                'https://api.orcascan.com/v1/sheets/test-sheet-id/settings',
+                jasmine.objectContaining({
+                    method: 'PUT',
+                    body: JSON.stringify(settings)
+                })
+            );
+        });
+    });
+
     it('should throw error when updating settings without sheetId', function() {
         expect(function() {
             client.settings.update();

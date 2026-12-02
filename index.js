@@ -77,13 +77,13 @@ function OrcaScanNode(apiKey, options) {
          *   {string} data.webHookOutUrl - webhook out url
          *   {string} data.secret - secret
          *   {string[]} data.dataSourceName - names of other sheets this sheet pulls data from on scan (data sources)
-         *   {string} data.itemLinkMode - Item Link mode setting for the sheet
+         *   {string} data.itemLinkMode - what happens when an Item Link QR code is scanned: "Do nothing", "Show details", "Collect data" or "Redirect to URL"
          *   {string} data.itemLinkRedirectUrl - Item Link redirect URL
-         *   {string[]} data.itemLinkFields - Item Link fields to display
-         *   {boolean} data.itemLinkPinProtected - enable/disable Item Link Pin Protection
-         *   {string} data.itemLinkPin - Item Link Pin
-         *   {boolean} data.qrFormPinProtected - enable/disable Form Pin Protection
-         *   {string} data.qrFormPin - QR Form Pin
+         *   {string[]} data.itemLinkFields - column titles shown when an Item Link is opened
+         *   {boolean} data.itemLinkPinProtected - whether opening a "Collect data" Item Link needs the PIN
+         *   {string} data.itemLinkPin - Item Link PIN (read-only)
+         *   {boolean} data.qrFormPinProtected - whether opening the QR Code Form needs the PIN
+         *   {string} data.qrFormPin - QR Code Form PIN (read-only)
          */
         get: function (sheetId) {
             if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
@@ -102,14 +102,12 @@ function OrcaScanNode(apiKey, options) {
          * @param {string} settings.validationUrl - validation url
          * @param {string} settings.webHookOutUrl - webhook out url
          * @param {string[]} settings.dataSourceName - names of other sheets to pull data from on scan (data sources). Pass an empty array to clear.
-         * @param {string} settings.itemLinkMode - Item Link mode setting for the sheet
+         * @param {string} settings.itemLinkMode - what happens when an Item Link QR code is scanned: "Do nothing", "Show details", "Collect data" or "Redirect to URL"
          * @param {string} settings.itemLinkRedirectUrl - Item Link redirect URL
-         * @param {string[]} settings.itemLinkFields - Item Link fields to display
-         * @param {boolean} settings.itemLinkPinProtected - enable/disable Item Link Pin Protection
-         * @param {string} settings.itemLinkPin - Item Link Pin
-         * @param {boolean} settings.qrFormPinProtected - enable/disable Form Pin Protection
-         * @param {string} settings.qrFormPin - QR Form Pin
-         * @returns {Promise<object>} promise resolving to result
+         * @param {string[]} settings.itemLinkFields - column titles shown when an Item Link is opened. Pass an empty array to clear.
+         * @param {boolean} settings.itemLinkPinProtected - require the PIN to open a "Collect data" Item Link
+         * @param {boolean} settings.qrFormPinProtected - require the PIN to open the QR Code Form
+         * @returns {Promise<object>} promise resolving to result (itemLinkPin and qrFormPin are read-only; the api rejects them)
          */
         update: function (sheetId, settings) {
             if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
@@ -428,6 +426,11 @@ function OrcaScanNode(apiKey, options) {
          *   {boolean} data[].readonlyMobile - if true, field is read-only on mobile
          *   {boolean} data[].useInMobileSearch - if true, field is searchable in mobile list
          *   {boolean} data[].useValueInList - if true, field is visible in mobile list
+         *   {string} data[].format - field format, e.g. "text", "unique id"
+         *   {string} [data[].prefix] - unique id only: text before the generated id
+         *   {string} [data[].suffix] - unique id only: text after the generated id
+         *   {number} [data[].length] - unique id only: number of generated characters, not counting prefix/suffix
+         *   {boolean} data[].allowDuplicates - barcode field only: if true, the same barcode can be in more than one row
          */
         list: function (sheetId) {
             if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
@@ -453,6 +456,9 @@ function OrcaScanNode(apiKey, options) {
          * @param {boolean} [payload.readonlyMobile=false] - if true, field is read-only on mobile
          * @param {boolean} [payload.useInMobileSearch=true] - if true, field is searchable in mobile list
          * @param {boolean} [payload.useValueInList=true] - if true, field is visible in mobile list
+         * @param {string} [payload.prefix] - unique id only: text before the generated id, e.g. "INV-"
+         * @param {string} [payload.suffix] - unique id only: text after the generated id
+         * @param {number} [payload.length=10] - unique id only: number of generated characters, not counting prefix/suffix
          * @param {number} [payload.index] - if provided, sets the display order of the field
          * @returns {Promise<object>} promise resolving to result
          *   {object} data - created field with all properties
@@ -485,6 +491,10 @@ function OrcaScanNode(apiKey, options) {
          * @param {boolean} [payload.readonlyMobile] - if true, field is read-only on mobile
          * @param {boolean} [payload.useInMobileSearch] - if true, field is searchable in mobile list
          * @param {boolean} [payload.useValueInList] - if true, field is visible in mobile list
+         * @param {string} [payload.prefix] - unique id only: text before the generated id
+         * @param {string} [payload.suffix] - unique id only: text after the generated id
+         * @param {number} [payload.length] - unique id only: number of generated characters, not counting prefix/suffix
+         * @param {boolean} [payload.allowDuplicates] - barcode field only: if true, the same barcode can be in more than one row
          * @param {number} [payload.index] - if provided, sets the display order of the field
          * @returns {Promise<object>} promise resolving to result
          *   {object} data - updated field with all properties
@@ -515,6 +525,10 @@ function OrcaScanNode(apiKey, options) {
          * @param {boolean} [fields[].readonlyMobile=false] - if true, field is read-only on mobile
          * @param {boolean} [fields[].useInMobileSearch=true] - if true, field is searchable in mobile list
          * @param {boolean} [fields[].useValueInList=true] - if true, field is visible in mobile list
+         * @param {string} [fields[].prefix] - unique id only: text before the generated id
+         * @param {string} [fields[].suffix] - unique id only: text after the generated id
+         * @param {number} [fields[].length=10] - unique id only: number of generated characters, not counting prefix/suffix
+         * @param {boolean} [fields[].allowDuplicates] - barcode field only: if true, the same barcode can be in more than one row
          * @param {number} [fields[].index] - if provided, sets the display order of the field
          * @returns {Promise<array>} promise resolving to an array of upserted fields with all properties
          */
@@ -828,14 +842,15 @@ function OrcaScanNode(apiKey, options) {
          * @param {object} payload - trigger input
          * @param {string} payload.name - trigger name (unique per sheet)
          * @param {string} payload.conditionField - field title to test, or "(Any field)"
-         * @param {string} payload.conditionType - e.g. "is less than", "equals", "contains", "is empty" (see README for the full list)
-         * @param {string} [payload.conditionValue] - value to compare against
-         * @param {string} payload.actionType - e.g. "notify me", "move row", "set value" (see README for the full list)
+         * @param {string} payload.conditionType - e.g. "is less than", "equals", "contains", "is empty"; for date fields "is", "is not", "is before" or "is after" (see README for the full list)
+         * @param {string} [payload.conditionValue] - value to compare against; for the date conditions a relative date such as "Today" or "Last month"
+         * @param {string} payload.actionType - e.g. "notify me", "move row", "set value", "highlight row" (see README for the full list)
          * @param {string} [payload.actionField] - field title the action targets
          * @param {string} [payload.actionValue] - value for the action
          * @param {string} [payload.notifyMethod] - "email", "in app notification" or "in app dialog"
          * @param {string} [payload.notifyEmails] - comma separated emails for notify me
          * @param {string} [payload.toSheet] - name of the sheet a move/copy row action targets
+         * @param {string} [payload.rowColor] - "red", "orange" or "blue"; required for a "highlight row" action
          * @param {boolean} [payload.enabled] - whether the trigger is active
          * @returns {Promise<object>} promise resolving to result
          *   {object} data - created trigger (with _id)
