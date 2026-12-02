@@ -19,6 +19,7 @@ Orca Scan feels like a spreadsheet, but developers should think of each sheet as
 - **Row**: A single record in a sheet, such as an inventory item
 - **Field**: A typed column in a sheet, such as name or quantity
 - **Hook**: A webhook that notifies you when data changes
+- **Filter**: A saved view of the rows that meet its conditions
 
 With this Node SDK you can:
 
@@ -28,6 +29,8 @@ With this Node SDK you can:
 - **History**: Track changes to sheets and rows
 - **Users**: Manage user access and permissions
 - **Hooks**: Configure webhook notifications
+- **Triggers**: Set up if-this-then-that automations
+- **Filters**: Save views of a sheet's rows
 ## Quick Start
 
 ```js
@@ -145,9 +148,9 @@ orca.settings.get('sheet-id').then(function(settings) {
     console.log('Sheet settings:', settings);
 });
 
-// update sheet settings
-orca.settings.update('sheet-id', {}).then(function(settings) {
-    console.log('Sheet settings updated:', settings);
+// update sheet settings (only the settings you send change)
+orca.settings.update('sheet-id', { allowPublicExport: true }).then(function() {
+    console.log('Sheet settings updated');
 });
 
 // data sources: pull data from other sheets on scan (matched by barcode, columns
@@ -155,7 +158,21 @@ orca.settings.update('sheet-id', {}).then(function(settings) {
 orca.settings.update('sheet-id', { dataSourceName: ['Products', 'Suppliers'] }).then(function() {
     console.log('Data sources updated');
 });
+
+// Item Link: what happens when someone scans a row's Item Link QR code
+// ("Do nothing", "Show details", "Collect data" or "Redirect to URL"), and the QR Code Form PIN
+orca.settings.update('sheet-id', {
+    itemLinkMode: 'Show details',
+    itemLinkFields: ['Name', 'Quantity'], // column titles to show
+    itemLinkPinProtected: false,
+    qrFormPinProtected: true
+}).then(function() {
+    console.log('Item Link and QR Code Form updated');
+});
 ```
+
+`settings.get` also returns `itemLinkPin` and `qrFormPin`, the 4-digit PINs to share with whoever opens a
+PIN-protected link. They're read-only: `settings.update` with either one is rejected with a `400`.
 
 ### Fields
 
@@ -203,6 +220,22 @@ orca.fields.delete('sheet-id', 'field-key').then(function(result) {
     console.log('Field deleted');
 });
 
+// create a unique ID field: IDs are the prefix + 6 generated characters + the suffix
+orca.fields.create('sheet-id', {
+    label: 'Asset ID',
+    format: 'unique id',
+    prefix: 'INV-',
+    length: 6
+})
+.then(function(field) {
+    console.log('Unique ID field created:', field);
+});
+
+// let the same barcode appear in more than one row (barcode field only)
+orca.fields.update('sheet-id', 'barcode', { allowDuplicates: true }).then(function(field) {
+    console.log('Duplicate barcodes allowed:', field.allowDuplicates);
+});
+
 // upsert multiple fields - creates a field if it does not exist, otherwise updates it
 orca.fields.upsert('sheet-id', [
     { label: 'Quantity', format: 'number' },
@@ -236,7 +269,8 @@ orca.fields.upsert('sheet-id', [
 | `placeholder`       | `string`  | Guidance to the user when field is empty                                                  |
 | `prefix`            | `string`  | If Unique ID, text before value                                                           |
 | `suffix`            | `string`  | If Unique ID, text after value                                                            |
-| `length`            | `integer` | If Unique ID, total length of ID                                                          |
+| `length`            | `integer` | If Unique ID, number of characters to generate, not counting prefix/suffix *(default: 10)* |
+| `allowDuplicates`   | `boolean` | Barcode field only: the same barcode can be in more than one row *(default: false)*       |
 | `required`          | `boolean` | User must provide a value *(default: false)*                                              |
 | `autofocus`         | `boolean` | Auto select this field first *(default: false)*                                           |
 | `autoselect`        | `boolean` | Highlight existing text on focus *(default: false)*                                       |
@@ -469,10 +503,12 @@ Per-sheet if-this-then-that rules. Fields are referenced by their column title (
 
 **Valid values.** The condition/action types are fixed:
 
-- **conditionType** — `is empty`, `is not empty`, `contains`, `does not contain`, `starts with`, `does not start with`, `ends with`, `does not end with`, `equals`, `does not equal`, `is less than`, `is greater than`, `matches regex`, `does not match regex`, `contains GS1 AI`, `exists in`, `does not exist in`
-- **actionType** — `show`, `hide`, `set value`, `clear value`, `set readonly`, `clear readonly`, `set required`, `clear required`, `notify me`, `play sound`, `move row`, `copy row`
+- **conditionType** — `is empty`, `is not empty`, `contains`, `does not contain`, `starts with`, `does not start with`, `ends with`, `does not end with`, `equals`, `does not equal`, `is less than`, `is greater than`, `is`, `is not`, `is before`, `is after`, `matches regex`, `does not match regex`, `contains GS1 AI`, `exists in`, `does not exist in`
+- **conditionValue** for `is`, `is not`, `is before`, `is after` (date fields) — `Today`, `Yesterday`, `Tomorrow`, `This week`, `Last week`, `Next week`, `This month`, `Last month`, `Next month`, `This year`, `Last year`, `Next year` (not case sensitive)
+- **actionType** — `show`, `hide`, `set value`, `clear value`, `set readonly`, `clear readonly`, `set required`, `clear required`, `notify me`, `play sound`, `move row`, `copy row`, `highlight row`
 - **notifyMethod** — `email`, `in app notification`, `in app dialog`
 - **notifyType** / **soundType** — `success`, `warning`, `error`
+- **rowColor** — `red`, `orange`, `blue` (required for `highlight row`)
 
 `conditionField` / `actionField` are column titles — use [`fields.list`](#fields) to read them
 (`conditionField` also accepts `"(Any field)"`; `actionField` cannot target formula columns). `toSheet`
@@ -503,6 +539,19 @@ orca.triggers.create('sheet-id', {
     console.log('Trigger created:', result); // includes _id
 });
 
+// highlight overdue rows red wherever the sheet is shown (web app and mobile list)
+orca.triggers.create('sheet-id', {
+    name: 'overdue',
+    conditionField: 'Due',
+    conditionType: 'is before',
+    conditionValue: 'Today',
+    actionType: 'highlight row',
+    rowColor: 'red'
+})
+.then(function(result) {
+    console.log('Highlight row trigger created:', result);
+});
+
 // update a trigger (only the fields you provide change)
 orca.triggers.update('sheet-id', 'trigger-id', {
     conditionValue: '10'
@@ -516,6 +565,57 @@ orca.triggers.delete('sheet-id', 'trigger-id').then(function(result) {
     console.log('Trigger deleted');
 });
 ```
+
+### Filters
+
+Saved, per-sheet views shown in the web app's filter bar for everyone the sheet is shared with. A filter has a
+`name` and `conditions`; a row is shown when it meets **all** of them. Each condition has a `field` (column title,
+or field key when saving), a `condition` and, for most conditions, a `value`.
+
+The API checks each condition against the sheet's fields the way the web app's filter form does, for example
+`is greater than` / `is less than` for numbers, `is` / `is not` / `is before` / `is after` with a relative date
+(`Today`, `This week`, …) or a date such as `2026-01-31` for date fields, and one of the options for a drop-down
+list. Names are up to 16 characters and unique per sheet (`All` and `My scans` are reserved), a filter can have up
+to 3 conditions, and a sheet up to 20 filters. Only the sheet's owner and admins can create, update or delete
+filters. See the [REST API guide](https://orcascan.com/guides/barcode-scanning-rest-api-f09a21c3) for the full
+list of conditions per field type.
+
+```js
+// list all filters on a sheet
+orca.filters.list('sheet-id').then(function(filters) {
+    console.log(filters); // [{ _id, name, conditions: [{ field, condition, value }] }]
+});
+
+// get a single filter
+orca.filters.get('sheet-id', 'filter-id').then(function(filter) {
+    console.log(filter);
+});
+
+// create a filter (e.g. active items running low)
+orca.filters.create('sheet-id', {
+    name: 'Low stock',
+    conditions: [
+        { field: 'Quantity', condition: 'is less than', value: '5' },
+        { field: 'Status', condition: 'equals', value: 'Active' }
+    ]
+})
+.then(function(filter) {
+    console.log('Filter created:', filter); // as saved, includes _id
+});
+
+// update a filter (send name, conditions or both; a new conditions list replaces the old one)
+orca.filters.update('sheet-id', 'filter-id', { name: 'Very low stock' }).then(function(filter) {
+    console.log('Filter updated:', filter);
+});
+
+// delete a filter
+orca.filters.delete('sheet-id', 'filter-id').then(function() {
+    console.log('Filter deleted');
+});
+```
+
+A condition that doesn't suit its field is rejected with a `400` explaining why, e.g.
+`"contains" can't be used with field "Quantity". Use one of: is greater than, is less than.`
 
 ## Error Handling
 
