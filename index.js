@@ -10,7 +10,7 @@ var fetch = require('node-fetch');
  * @param {string} [options.endpoint] - override API endpoint defaults to https://api.orcascan.com/v1
  * @param {number} [options.timeoutMs] - request timeout in milliseconds defaults to 30000; rejects the SDK promise if exceeded
  * @param {number} [options.maxRetries] - retries on 429 503 and 5xx defaults to 3
- * @returns {object} instance with sheets, rows, fields, history, users, and hooks namespaces
+ * @returns {object} instance with settings, sheets, rows, fields, history, users, hooks, triggers and filters namespaces
  * 
  * @description
  * API rate limit: 15 requests per second
@@ -879,6 +879,98 @@ function OrcaScanNode(apiKey, options) {
             if (!triggerId || typeof triggerId !== 'string') throw new Error('triggerId is required and must be a string');
 
             return request.call(self, 'DELETE', '/sheets/' + encodeURIComponent(sheetId) + '/triggers/' + encodeURIComponent(triggerId));
+        }
+    };
+
+    /**
+     * filters namespace: saved views shown in the web app's filter bar
+     * @returns {object} filter methods
+     */
+    self.filters = {
+
+        /**
+         * get all filters on a sheet
+         * @param {string} sheetId - target sheet id
+         * @returns {Promise<object>} promise resolving to result
+         *   {array} data - list of filters
+         *   {string} data[]._id - filter id
+         *   {string} data[].name - filter name
+         *   {array} data[].conditions - conditions a row must all meet
+         *   {string} data[].conditions[].field - column title
+         *   {string} data[].conditions[].condition - comparison, e.g. "is less than"
+         *   {string} [data[].conditions[].value] - value compared against (left out for "is empty", "is true" and similar)
+         */
+        list: function (sheetId) {
+            if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
+
+            return request.call(self, 'GET', '/sheets/' + encodeURIComponent(sheetId) + '/filters');
+        },
+
+        /**
+         * get a single filter
+         * @param {string} sheetId - target sheet id
+         * @param {string} filterId - filter id
+         * @returns {Promise<object>} promise resolving to result
+         *   {object} data - filter ({ _id, name, conditions })
+         */
+        get: function (sheetId, filterId) {
+            if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
+            if (!filterId || typeof filterId !== 'string') throw new Error('filterId is required and must be a string');
+
+            return request.call(self, 'GET', '/sheets/' + encodeURIComponent(sheetId) + '/filters/' + encodeURIComponent(filterId));
+        },
+
+        /**
+         * create a filter
+         * @param {string} sheetId - target sheet id
+         * @param {object} payload - filter input
+         * @param {string} payload.name - filter name (up to 16 characters, unique per sheet; "All" and "My scans" are reserved)
+         * @param {array} payload.conditions - up to 3 conditions a row must all meet
+         * @param {string} payload.conditions[].field - column title (or field key)
+         * @param {string} payload.conditions[].condition - e.g. "is less than", "equals", "contains", "is empty" (see README for the ones each field type offers)
+         * @param {string|number} [payload.conditions[].value] - value to compare against (not needed for "is empty", "is not empty", "is true" or "is false")
+         * @returns {Promise<object>} promise resolving to result
+         *   {object} data - created filter, as saved (with _id)
+         */
+        create: function (sheetId, payload) {
+            if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
+            if (!payload || typeof payload !== 'object') throw new Error('payload is required and must be an object');
+            if (!payload.name || typeof payload.name !== 'string') throw new Error('payload.name is required and must be a string');
+            if (Object.prototype.toString.call(payload.conditions) !== '[object Array]') throw new Error('payload.conditions is required and must be an array');
+
+            return request.call(self, 'POST', '/sheets/' + encodeURIComponent(sheetId) + '/filters', null, payload);
+        },
+
+        /**
+         * update a filter (only what you send changes; a new conditions list replaces the old one)
+         * @param {string} sheetId - target sheet id
+         * @param {string} filterId - filter id
+         * @param {object} payload - filter changes
+         * @param {string} [payload.name] - new filter name
+         * @param {array} [payload.conditions] - new conditions, in the same shape as create
+         * @returns {Promise<object>} promise resolving to result
+         *   {object} data - updated filter
+         */
+        update: function (sheetId, filterId, payload) {
+            if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
+            if (!filterId || typeof filterId !== 'string') throw new Error('filterId is required and must be a string');
+            if (!payload || typeof payload !== 'object') throw new Error('payload is required and must be an object');
+
+            return request.call(self, 'PUT', '/sheets/' + encodeURIComponent(sheetId) + '/filters/' + encodeURIComponent(filterId), null, payload);
+        },
+
+        /**
+         * delete a filter
+         * @param {string} sheetId - target sheet id
+         * @param {string} filterId - filter id
+         * @returns {Promise<object>} promise resolving to result
+         *   {object|null} data - api response or null
+         */
+        delete: function (sheetId, filterId) {
+            if (!sheetId || typeof sheetId !== 'string') throw new Error('sheetId is required and must be a string');
+            if (!filterId || typeof filterId !== 'string') throw new Error('filterId is required and must be a string');
+
+            return request.call(self, 'DELETE', '/sheets/' + encodeURIComponent(sheetId) + '/filters/' + encodeURIComponent(filterId));
         }
     };
 }

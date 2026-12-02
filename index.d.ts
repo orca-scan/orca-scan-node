@@ -79,6 +79,31 @@ export interface SheetSettings {
   qrFormPin?: string;
 }
 
+/** One condition of a filter, as returned by the API */
+export interface FilterCondition {
+  /** column title */
+  field: string;
+  /** comparison, e.g. "is less than" */
+  condition: string;
+  /** left out for conditions that compare nothing ("is empty", "is true", ...) */
+  value?: string;
+}
+
+/** A saved filter (a view in the web app's filter bar); a row is shown when it meets all conditions */
+export interface Filter {
+  _id: string;
+  name: string;
+  conditions: FilterCondition[];
+}
+
+/** One condition of a filter, when creating or updating it */
+export interface FilterConditionInput {
+  /** column title, or field key */
+  field: string;
+  condition: string;
+  value?: string | number;
+}
+
 export interface OrcaScan {
   endpoint: string;
   timeoutMs: number;
@@ -130,6 +155,13 @@ export interface OrcaScan {
     create(sheetId: string, payload: { eventName: string; targetUrl: string }): Promise<Hook>;
     update(sheetId: string, hookId: string, payload: Partial<Hook>): Promise<Hook>;
     delete(sheetId: string, hookId: string): Promise<any>;
+  };
+  filters: {
+    list(sheetId: string): Promise<Filter[]>;
+    get(sheetId: string, filterId: string): Promise<Filter>;
+    create(sheetId: string, payload: { name: string; conditions: FilterConditionInput[] }): Promise<Filter>;
+    update(sheetId: string, filterId: string, payload: { name?: string; conditions?: FilterConditionInput[] }): Promise<Filter>;
+    delete(sheetId: string, filterId: string): Promise<any>;
   };
 }
 

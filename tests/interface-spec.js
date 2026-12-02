@@ -32,6 +32,7 @@ describe('Interface', function() {
         expect(client.users).toBeDefined();
         expect(client.hooks).toBeDefined();
         expect(client.triggers).toBeDefined();
+        expect(client.filters).toBeDefined();
     });
 
     it('should expose ping', function() {
@@ -96,6 +97,14 @@ describe('Interface', function() {
         expect(typeof client.triggers.create).toBe('function');
         expect(typeof client.triggers.update).toBe('function');
         expect(typeof client.triggers.delete).toBe('function');
+    });
+
+    it('should expose filters methods', function() {
+        expect(typeof client.filters.list).toBe('function');
+        expect(typeof client.filters.get).toBe('function');
+        expect(typeof client.filters.create).toBe('function');
+        expect(typeof client.filters.update).toBe('function');
+        expect(typeof client.filters.delete).toBe('function');
     });
 
     it('should not expose internal methods or properties', function() {
@@ -228,7 +237,7 @@ describe('Interface', function() {
     });
 
     it('should not expose any additional unexpected namespaces', function() {
-        var expectedNamespaces = ['sheets', 'rows', 'fields', 'history', 'users', 'hooks', 'triggers', 'settings'];
+        var expectedNamespaces = ['sheets', 'rows', 'fields', 'history', 'users', 'hooks', 'triggers', 'filters', 'settings'];
         var actualNamespaces = Object.keys(client).filter(function(key) {
             // Filter out any non-namespace properties
             // Only include properties that are objects with methods
